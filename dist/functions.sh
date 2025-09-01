@@ -95,8 +95,8 @@ function generate_dwc_plugins_json() {
 	local PLUGIN_VERSION=$(jq -r '.version // "unknown"' "${PLUGIN_JSON_PATH}")
 	local PLUGIN_LICENSE=$(jq -r '.license // "GPL-3.0-or-later"' "${PLUGIN_JSON_PATH}")
 	local PLUGIN_HOMEPAGE=$(jq -r '.homepage // ""' "${PLUGIN_JSON_PATH}")
-	local DWC_VERSION=$(jq -r '.dwcVersion // "3.6"' "${PLUGIN_JSON_PATH}")
-	local RRF_VERSION=$(jq -r '.rrfVersion // "3.6"' "${PLUGIN_JSON_PATH}")
+	local DWC_VERSION=$(jq -r '.dwcVersion // "3.6.1"' "${PLUGIN_JSON_PATH}")
+	local RRF_VERSION=$(jq -r '.rrfVersion // "3.6.1"' "${PLUGIN_JSON_PATH}")
 
 	if [[ -z "${PLUGIN_ID}" ]]; then
 		echo "Error: Could not extract plugin ID from ${PLUGIN_JSON_PATH}"
@@ -241,15 +241,23 @@ function build_release() {
 	# Copy WiFi firmware to correct location
 	cp "${CACHE_DIR}/${WIFI_FIRMWARE_SRC_NAME}" "${TMP_DIR}/${FIRMWARE_DIR}/${WIFI_FIRMWARE_DST_NAME}"
 
-	# Replace WiFi firmware type variable.
-	sed -si -e "s/%%WIFI_FIRMWARE_TYPE%%/${WIFI_FIRMWARE_DST_NAME}/g" ${TMP_DIR}/${SYS_DIR}/*.g
+	# Replace WiFi firmware type variable (portable sed invocation for GNU/BSD)
+	if sed --version >/dev/null 2>&1; then
+		# GNU sed
+		sed -i -e "s/%%WIFI_FIRMWARE_TYPE%%/${WIFI_FIRMWARE_DST_NAME}/g" ${TMP_DIR}/${SYS_DIR}/*.g
+	else
+		# BSD sed (macOS) requires an empty string after -i for no backup
+		sed -i '' -e "s/%%WIFI_FIRMWARE_TYPE%%/${WIFI_FIRMWARE_DST_NAME}/g" ${TMP_DIR}/${SYS_DIR}/*.g
+	fi
 
 	# Extract DWC files to correct location
 	unzip -o -q "${CACHE_DIR}/${DWC_DST_NAME}" -d "${TMP_DIR}/${WWW_DIR}"
 
 	[[ ! -z "${ENABLE_RNOTES}" ]] && {
+		# Uppercase MACHINE_ID portably (avoid Bash 4 ${var^^} for macOS default bash)
+		MACHINE_ID_UPPER=$(printf '%s' "${MACHINE_ID}" | tr '[:lower:]' '[:upper:]')
 		cat <<-EOF >>"${RNOTES_PATH}"
-		### ${MACHINE_ID^^}
+		### ${MACHINE_ID_UPPER}
 
 		#### Notes
 
